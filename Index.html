@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read &amp; Listen 阅读与聆听</title>
+<style>
+  :root { color-scheme: light dark;
+    --bg: light-dark(#f3f7f6, #10201f);
+    --text: light-dark(#17302e, #e3efed);
+    --accent: light-dark(#0b6e66, #6fd3c8);
+    --mark: light-dark(#ffe27a, #665300); }
+  body { margin: 0 auto; max-width: 40rem; padding: 2rem 1.25rem; background: var(--bg);
+    color: var(--text); font: 1.05rem/1.8 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  h1 { color: var(--accent); line-height: 1.3; }
+  nav, .controls { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: 1rem 0; }
+  button { font: inherit; padding: .35rem 1rem; border: 2px solid var(--accent); border-radius: 6px;
+    background: transparent; color: var(--accent); cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+  #story { font-size: 1.3rem; }
+  .now { background: var(--mark); }
+</style>
+</head>
+<body>
+  <h1>Read &amp; Listen 阅读与聆听</h1>
+  <nav id="menu"></nav>
+  <div class="controls">
+    <button id="play">▶ Play</button>
+    <button id="pause">Pause</button>
+    <button id="stop">Stop</button>
+    <label>Speed <input id="speed" type="range" min="0.5" max="1.5" step="0.1" value="1"></label>
+  </div>
+  <p id="note" role="status"></p>
+  <article id="story"></article>
+
+<script>
+// Add your own stories here. lang: "en-US" (English) or "zh-CN" (Chinese)
+const stories = [
+  { title: "The Little Garden", lang: "en-US",
+    text: "Lina has a little garden. Every morning, she waters the flowers. One day, a small bird came to visit. Now they are good friends." },
+  { title: "小花园", lang: "zh-CN",
+    text: "丽娜有一个小花园。每天早上，她给花浇水。有一天，一只小鸟飞来了。现在他们是好朋友。" }
+];
+
+const $ = id => document.getElementById(id);
+let current = 0, run = 0;
+
+function show(i) {
+  stop();
+  current = i;
+  const s = stories[i];
+  // Split into sentences (English and Chinese punctuation)
+  const parts = s.text.match(/[^.!?。！？]+[.!?。！？]*\s*/g);
+  $("story").lang = s.lang;
+  $("story").replaceChildren(...parts.map(p => {
+    const span = document.createElement("span");
+    span.textContent = p;
+    return span;
+  }));
+  [...$("menu").children].forEach((b, n) => b.setAttribute("aria-pressed", n === i));
+}
+
+function stop() {
+  run++;
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  document.querySelectorAll(".now").forEach(e => e.classList.remove("now"));
+}
+
+function play() {
+  if (!("speechSynthesis" in window)) {
+    $("note").textContent = "This browser cannot read aloud. Try Chrome or Edge.";
+    return;
+  }
+  if (speechSynthesis.paused) { speechSynthesis.resume(); return; }
+  stop();
+  const myRun = run, lang = stories[current].lang;
+  const spans = [...$("story").children];
+  const voice = speechSynthesis.getVoices()
+    .find(v => v.lang.replace("_", "-") === lang);
+
+  function speak(n) {
+    if (myRun !== run || n >= spans.length) return;
+    const u = new SpeechSynthesisUtterance(spans[n].textContent);
+    u.lang = lang;
+    if (voice) u.voice = voice;
+    u.rate = Number($("speed").value);
+    u.onstart = () => spans[n].classList.add("now");
+    u.onend = () => { spans[n].classList.remove("now"); speak(n + 1); };
+    speechSynthesis.speak(u);
+  }
+  speak(0);
+}
+
+stories.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.textContent = s.title;
+  b.onclick = () => show(i);
+  $("menu").append(b);
+});
+$("play").onclick = play;
+$("pause").onclick = () => window.speechSynthesis?.pause();
+$("stop").onclick = stop;
+show(0);
+</script>
+</body>
+</html>
